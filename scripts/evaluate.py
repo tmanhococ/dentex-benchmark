@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dentex_bench.config import BenchmarkConfig
 from dentex_bench.eval.coco_eval import evaluate_coco_predictions, predict_dataset
 from dentex_bench.eval.reporter import save_reports
+from dentex_bench.models.base import restore_shape_config
 from dentex_bench.models import (
     FasterRCNNRunner,
     DINORunner,
@@ -39,6 +40,9 @@ NAME_MAP = {
 
 def evaluate_checkpoint(model_key: str, checkpoint: Path, val_ann: Path, img_dir: Path, output_dir: Path) -> dict:
     cfg = BenchmarkConfig.from_auto_env()
+    applied = restore_shape_config(cfg, checkpoint)
+    if applied:
+        print(f"[evaluate] Model settings restored from checkpoint: {applied}", flush=True)
     runner = RUNNERS[model_key](cfg)
     runner.build_model(pretrained=False)
     runner.load_checkpoint(checkpoint)

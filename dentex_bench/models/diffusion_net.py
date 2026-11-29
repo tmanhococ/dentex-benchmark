@@ -282,6 +282,8 @@ class DiffusionNetRunner(BaseDetectorRunner):
             backbone=reference.backbone,
             transform=reference.transform,
             num_classes=self.config.num_classes,
+            num_proposals=int(getattr(self.config, "diffusion_num_proposals", 100)),
+            num_stages=int(getattr(self.config, "diffusion_num_stages", 3)),
         ).to(self.device)
         self.optimizer = torch.optim.AdamW(
             [p for p in self.model.parameters() if p.requires_grad],

@@ -1,6 +1,7 @@
 # scripts/train.py
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -69,7 +70,39 @@ def parse_args(args=None):
     parser.add_argument("--time-limit-min", type=float, default=None,
                         help="Wall-clock budget in minutes; stops cleanly before an epoch that would not finish in time")
     parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation steps (default: 16 // batch_size)")
+    parser.add_argument("--img-size", type=int, default=None, help="Shorter image side after resizing (default 800)")
+    parser.add_argument("--max-size", type=int, default=None, help="Cap on the longer image side (default 1333)")
+    parser.add_argument("--lr-schedule", choices=["constant", "cosine"], default=None,
+                        help="Per-epoch learning-rate schedule (default constant)")
+    parser.add_argument("--min-lr-ratio", type=float, default=None, help="Cosine floor as a fraction of --lr (default 0.05)")
+    parser.add_argument("--num-proposals", type=int, default=None, help="DiffusionNet: boxes refined per image (default 100)")
+    parser.add_argument("--num-stages", type=int, default=None, help="DiffusionNet: refinement stages (default 3)")
+    parser.add_argument("--auto-epochs", action="store_true",
+                        help="With --time-limit-min: after the first epoch, shorten --epochs to what fits in the budget, "
+                             "so a cosine schedule still reaches its end. The planned total is kept on resume.")
     return parser.parse_args(args)
+
+
+def fit_epochs(started_at: float, limit_min: float, epochs_done: int, epoch_seconds: list, now=None) -> int:
+    """Total epochs (done + future) that fit in the budget, using 1.1x the slowest epoch seen so far."""
+    now = time.time() if now is None else now
+    remaining = float(limit_min) * 60.0 - (now - started_at)
+    per_epoch = 1.1 * max(epoch_seconds) if epoch_seconds else float("inf")
+    return epochs_done + max(0, int(remaining // per_epoch))
+
+
+def lr_for_epoch(base_lr: float, epoch: int, total_epochs: int, schedule: str = "constant",
+                 min_lr_ratio: float = 0.05) -> float:
+    """
+    Learning rate for a 1-based epoch. Depends only on the epoch number, so a resumed run continues
+    the schedule exactly where it stopped. Cosine goes from base_lr (epoch 1) to min_lr_ratio * base_lr
+    (last epoch).
+    """
+    if schedule != "cosine" or total_epochs <= 1:
+        return float(base_lr)
+    progress = (min(max(epoch, 1), total_epochs) - 1) / (total_epochs - 1)
+    floor = float(base_lr) * float(min_lr_ratio)
+    return floor + (float(base_lr) - floor) * 0.5 * (1.0 + math.cos(math.pi * progress))
 
 
 def resolve_ann_paths(args) -> tuple[Path, Path]:
@@ -156,9 +189,16 @@ def main(args=None):
         cfg.gradient_accumulation_steps = max(1, int(args.grad_accum))
     if getattr(args, "num_workers", None) is not None:
         cfg.num_workers = args.num_workers
+    for arg_name, cfg_name in [("img_size", "img_size"), ("max_size", "max_size"), ("lr_schedule", "lr_schedule"),
+                               ("min_lr_ratio", "min_lr_ratio"), ("num_proposals", "diffusion_num_proposals"),
+                               ("num_stages", "diffusion_num_stages")]:
+        if getattr(args, arg_name, None) is not None:
+            setattr(cfg, cfg_name, getattr(args, arg_name))
 
     print(f"=== Starting Training: {args.model.upper()} ===")
     print(f"Device: {cfg.device} ({cfg.vram_gb} GB VRAM) | Batch size: {cfg.batch_size} (Grad Accum: {cfg.gradient_accumulation_steps})", flush=True)
+    print(f"Image size: {cfg.img_size}/{cfg.max_size} | LR {cfg.learning_rate} ({cfg.lr_schedule}) | "
+          f"DiffusionNet proposals/stages: {cfg.diffusion_num_proposals}/{cfg.diffusion_num_stages}", flush=True)
 
     # Initialize runner
     runners = {
@@ -250,6 +290,9 @@ def main(args=None):
                 best_score = max(h.get("val_mAP50", float("-inf")) for h in history)
             else:
                 best_score = max(-h["loss"] for h in history)
+        planned = [int(h["planned_epochs"]) for h in history if "planned_epochs" in h]
+        if getattr(args, "auto_epochs", False) and planned:
+            cfg.epochs = planned[-1]
         print(f"[dentex_bench] Resumed from {last_pth} at epoch {start_epoch}/{cfg.epochs}", flush=True)
 
     if val_ann.exists():
@@ -261,18 +304,23 @@ def main(args=None):
     started_at = time.time()
     epoch_seconds: list = [float(h["seconds"]) for h in history if "seconds" in h]  # durations seen before a resume
     for epoch in range(start_epoch, cfg.epochs + 1):
+        if epoch > cfg.epochs:  # --auto-epochs may shorten the plan after the first epoch
+            break
         if out_of_time(started_at, getattr(args, "time_limit_min", None), epoch_seconds):
             print(f"[dentex_bench] TIME LIMIT: stopping before epoch {epoch}/{cfg.epochs} "
                   f"(budget {args.time_limit_min:.0f} min). Resume later with --resume.", flush=True)
             break
         epoch_t0 = time.time()
+        epoch_lr = lr_for_epoch(cfg.learning_rate, epoch, cfg.epochs, cfg.lr_schedule, cfg.min_lr_ratio)
+        for group in runner.optimizer.param_groups:
+            group["lr"] = epoch_lr
         if hasattr(dataset, "set_epoch"):
             dataset.set_epoch(epoch)
         elif hasattr(dataloader.dataset, "set_epoch"):
             dataloader.dataset.set_epoch(epoch)
 
         loss_dict = runner.train_epoch(dataloader, epoch)
-        record = {"epoch": epoch, "loss": loss_dict["loss"]}
+        record = {"epoch": epoch, "loss": loss_dict["loss"], "lr": epoch_lr}
         if augment_metadata:
             record["augmentation"] = augment_metadata
 
@@ -292,9 +340,17 @@ def main(args=None):
 
         record["seconds"] = round(time.time() - epoch_t0, 1)
         epoch_seconds.append(record["seconds"])
+        if (getattr(args, "auto_epochs", False) and getattr(args, "time_limit_min", None)
+                and epoch == start_epoch == 1):
+            fit = fit_epochs(started_at, args.time_limit_min, epoch, epoch_seconds)
+            if fit < cfg.epochs:
+                print(f"[dentex_bench] AUTO EPOCHS: {cfg.epochs} -> {fit} epochs fit in the "
+                      f"{args.time_limit_min:.0f} min budget ({record['seconds'] / 60:.1f} min/epoch)", flush=True)
+                cfg.epochs = fit
+        record["planned_epochs"] = cfg.epochs
         history.append(record)
         format_val = lambda v: f"{v:.4f}" if isinstance(v, (int, float)) else str(v)
-        print(f"Epoch [{epoch}/{cfg.epochs}] - " + ", ".join(f"{k}: {format_val(v)}" for k, v in record.items() if k not in ("epoch", "augmentation", "seconds")), flush=True)
+        print(f"Epoch [{epoch}/{cfg.epochs}] - " + ", ".join(f"{k}: {format_val(v)}" for k, v in record.items() if k not in ("epoch", "augmentation", "seconds", "lr", "planned_epochs")) + f", lr: {epoch_lr:.2e}", flush=True)
 
         # Always update last.pth and history at the current epoch, so a disconnect loses at most one epoch
         if score > best_score:

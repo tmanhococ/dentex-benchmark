@@ -28,7 +28,12 @@ class BenchmarkConfig:
     num_workers: int = 0
     learning_rate: float = 1e-4
     weight_decay: float = 1e-4
+    lr_schedule: str = "constant"  # "constant" or "cosine" (per epoch, from learning_rate down to min_lr_ratio * learning_rate)
+    min_lr_ratio: float = 0.05
     epochs: int = 30
+    # DiffusionNet head size (changes parameter shapes, so it is stored in checkpoints and restored for evaluation)
+    diffusion_num_proposals: int = 100
+    diffusion_num_stages: int = 3
     models: List[str] = field(default_factory=lambda: ["hierarchical_net", "diffusion_net"])
     
     # Paths

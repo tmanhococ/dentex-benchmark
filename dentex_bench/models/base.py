@@ -124,6 +124,22 @@ class BaseDetectorRunner(ABC):
         return checkpoint.get("extra_info", {})
 
 
+SHAPE_CONFIG_KEYS = ("img_size", "max_size", "diffusion_num_proposals", "diffusion_num_stages")
+
+
+def restore_shape_config(config, path: Path) -> dict:
+    """
+    Copies the settings that decide a model's layer shapes and input resolution from a checkpoint into
+    config, so a model is rebuilt exactly as it was trained. Returns the values that were applied.
+    """
+    checkpoint = torch.load(Path(path), map_location="cpu", weights_only=False)
+    saved = checkpoint.get("config") or {}
+    applied = {k: saved[k] for k in SHAPE_CONFIG_KEYS if k in saved}
+    for k, v in applied.items():
+        setattr(config, k, v)
+    return applied
+
+
 def checkpoint_matches(path: Path, runner_cls) -> bool:
     """True when path holds a checkpoint written by the current architecture of runner_cls."""
     path = Path(path)
