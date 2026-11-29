@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DENTEX Tooth-Swap Report</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #fcfcfb;
+  --panel: #f3f2ef;
+  --border: #dedcd6;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #7a7974;
+  --accent: #2a78d6;
+  --base: #9a988f;
+  --good: #0a7d33;
+  --bad: #c23b3a;
+  --warn-bg: #fff6e0;
+  --warn-border: #e2b54a;
+  --code-bg: #efeee9;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1a1a19;
+    --panel: #242422;
+    --border: #3a3936;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --muted: #96958c;
+    --accent: #3987e5;
+    --base: #77766e;
+    --good: #3cbf6a;
+    --bad: #e66767;
+    --warn-bg: #2f2816;
+    --warn-border: #8a6d22;
+    --code-bg: #2a2a27;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1a1a19; --panel: #242422; --border: #3a3936; --text: #f0efec; --text-2: #c3c2b7;
+  --muted: #96958c; --accent: #3987e5; --base: #77766e; --good: #3cbf6a; --bad: #e66767;
+  --warn-bg: #2f2816; --warn-border: #8a6d22; --code-bg: #2a2a27;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 920px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 8px; }
+h2 { font-size: 1.4rem; margin: 48px 0 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+h3 { font-size: 1.1rem; margin: 28px 0 8px; }
+p, li { color: var(--text); }
+.lede { color: var(--text-2); font-size: 1.05rem; margin: 0 0 20px; }
+.meta { color: var(--muted); font-size: .9rem; }
+nav.toc { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 20px; margin: 24px 0; }
+nav.toc ol { margin: 4px 0; padding-left: 20px; }
+a { color: var(--accent); }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: .88em; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+.table-wrap { overflow-x: auto; margin: 12px 0 20px; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+th { color: var(--text-2); font-weight: 600; background: var(--panel); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up { color: var(--good); font-weight: 600; }
+.down { color: var(--bad); font-weight: 600; }
+.callout { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 10px; padding: 12px 16px; margin: 16px 0; }
+.callout strong:first-child { display: block; margin-bottom: 4px; }
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+.step { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: .9rem; }
+.step b { display: block; color: var(--accent); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 16px 0; }
+.kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.kpi .v { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--text-2); font-size: .85rem; }
+figure { margin: 20px 0; }
+figcaption { color: var(--text-2); font-size: .88rem; margin-top: 6px; }
+.chart { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.legend { display: flex; gap: 18px; font-size: .88rem; color: var(--text-2); margin-bottom: 6px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+svg text { fill: var(--text-2); font-size: 12px; font-family: inherit; }
+svg .val { fill: var(--text); font-weight: 600; }
+svg .grid { stroke: var(--border); stroke-width: 1; }
+svg .bar-b { fill: var(--base); }
+svg .bar-a { fill: var(--accent); }
+svg rect.hit:hover + rect, svg g.bar:hover rect.mark { opacity: .8; }
+#tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 6px 9px; border-radius: 6px; font-size: .82rem; opacity: 0; transition: opacity .1s; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Tăng cường dữ liệu DENTEX bằng hoán đổi răng bệnh theo FDI</h1>
+<p class="lede">Báo cáo tổng kết: pipeline tooth-swap augmentation, cách triển khai trong <code>dentex-benchmark</code>, và kết quả train/đánh giá 3 model phát hiện bệnh răng trên Kaggle.</p>
+<p class="meta">Code: commit <code>1ae9f92</code> (lượt train, notebook 05) và <code>3b1616c</code> (xuất dataset, notebook 06); logic augment giống nhau. Kết quả lấy từ log Kaggle của các lượt chạy ngày 26–27/11/2026. Không có số liệu nào được điền tay.</p>
+
+<nav class="toc">
+<strong>Nội dung</strong>
+<ol>
+<li><a href="#intro">Giới thiệu: bối cảnh và vấn đề</a></li>
+<li><a href="#theory">Cơ sở lý thuyết của pipeline</a></li>
+<li><a href="#design">Thiết kế và triển khai</a></li>
+<li><a href="#results">Kết quả</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. Giới thiệu</h2>
+
+<h3>Bối cảnh</h3>
+<p>DENTEX (MICCAI 2023) là bộ dữ liệu X-quang toàn cảnh (panoramic) dùng để phát hiện răng bệnh. Phần dữ liệu có nhãn đầy đủ nhất, <em>quadrant-enumeration-disease</em>, gồm <strong>705 ảnh</strong>. Mỗi nhãn có ba tầng thông tin: góc phần tư (quadrant), số răng trong phần tư đó, và bệnh. Ghép hai tầng đầu ta có số răng theo hệ <strong>FDI</strong> (ví dụ 36 = răng hàm lớn thứ nhất, hàm dưới bên trái). Mỗi nhãn còn kèm polygon bao quanh răng. Có bốn lớp bệnh: Caries (sâu răng), Deep Caries (sâu răng sâu), Periapical Lesion (tổn thương quanh chóp) và Impacted Tooth (răng mọc ngầm).</p>
+
+<h3>Vấn đề</h3>
+<ul>
+<li><strong>Dữ liệu ít.</strong> Sau khi chia 80/20, tập train chỉ có 564 ảnh với 2.838 nhãn. Các model phát hiện đối tượng thường cần nhiều dữ liệu hơn thế.</li>
+<li><strong>Lệch lớp nặng.</strong> Trong tập train, Caries có 1.721 nhãn nhưng Periapical Lesion chỉ có 128 (khoảng 4,5%). Tập val chỉ có 30 nhãn Periapical, nên AP của lớp này dao động mạnh.</li>
+<li><strong>Augment thông thường không giải quyết đúng chỗ.</strong> Lật ảnh, xoay hay đổi độ sáng chỉ tạo thêm biến thể của chính những tổn thương đã có, và không đổi được tỉ lệ giữa các lớp. Lật dọc hay xoay mạnh còn tạo ra ảnh X-quang không có thật trên lâm sàng.</li>
+</ul>
+<p>Ý tưởng là tạo ảnh mới bằng cách lấy một răng bệnh thật từ ảnh train khác và đặt vào <strong>đúng vị trí giải phẫu</strong> (cùng số FDI) trong ảnh đích. Như vậy model thấy các tổn thương trong những ngữ cảnh mới (xương hàm khác, răng bên cạnh khác, độ sáng khác) mà ảnh vẫn hợp lý về mặt giải phẫu.</p>
+
+<div class="callout">
+<strong>Lịch sử: vì sao có bản v2</strong>
+Ở bản v1 (trước commit <code>6734e15</code>, 24/11/2026), mọi thao tác ghép đều rơi vào nhánh dự phòng: vá vùng răng rồi dán một ô vuông xám, còn FDI thì bị đoán. Kết quả train từ thời kỳ đó không có giá trị. Bản v2 ghép răng thật theo đúng polygon và FDI; mọi kết quả trong báo cáo này đều từ v2. Ngoài ra, trước commit <code>1ae9f92</code>, cờ <code>--resume</code> luôn quay về epoch 1, nên các lượt train dài trên Colab không bao giờ chạy xong. Lỗi này đã được sửa và có test đi kèm.
+</div>
+
+<!-- ============================================================ -->
+<h2 id="theory">2. Cơ sở lý thuyết của pipeline</h2>
+
+<h3>2.1 Copy-paste augmentation</h3>
+<p>Cách tăng cường này cắt các đối tượng đã có nhãn từ ảnh này dán sang ảnh khác, và nhãn đi kèm đối tượng. Nó hiệu quả với phát hiện và phân đoạn đối tượng khi dữ liệu ít hoặc lệch lớp, vì tạo ra những tổ hợp đối tượng và nền mà dữ liệu gốc không có. Với ảnh tự nhiên, cách đơn giản nhất là dán ở vị trí ngẫu nhiên. Với X-quang nha khoa, dán ngẫu nhiên tạo ra ảnh không thể có (răng hàm nằm giữa răng cửa, răng nằm ngoài cung hàm), nên cần thêm ràng buộc giải phẫu.</p>
+
+<h3>2.2 Ràng buộc giải phẫu qua số FDI</h3>
+<p>Hệ FDI xác định duy nhất từng vị trí răng. Pipeline dùng nó làm điều kiện ghép:</p>
+<ul>
+<li><strong>Cùng số răng</strong> (chữ số thứ hai): răng số 6 chỉ thay cho răng số 6, nên hình thái thân và chân răng gần như khớp.</li>
+<li><strong>Cùng hàm</strong>: không đưa răng hàm trên xuống hàm dưới. Chân răng hai hàm hướng ngược nhau, và pipeline cũng cấm lật dọc.</li>
+<li><strong>Đối xứng trái–phải</strong>: răng 36 được thay bằng răng 46 nếu lật ngang. Hai bên cung hàm gần như đối xứng gương, nên số răng nguồn hợp lệ tăng gấp đôi.</li>
+<li><strong>Răng mọc ngầm chỉ ở vị trí số 8</strong> (răng khôn): trên thực tế, răng mọc ngầm gần như luôn là răng khôn.</li>
+</ul>
+
+<h3>2.3 Hoán đổi thay vì dán chồng</h3>
+<p>Vị trí đích đã có sẵn một răng. Dán chồng sẽ để lộ đường viền răng cũ quanh mép. Pipeline làm theo trình tự: <strong>xoá răng đích</strong> bằng inpainting trong vùng polygon, <strong>khớp cường độ</strong> của răng nguồn với vùng xung quanh, rồi mới <strong>dán</strong>. Nhãn cũ của răng đích bị bỏ; nhãn mới (box, polygon, lớp) đi theo răng được dán vào.</p>
+
+<h3>2.4 Hoà trộn giữ nguyên lõi tổn thương</h3>
+<p>Các kỹ thuật hoà trộn quen thuộc là feather (làm mờ mép mask), Poisson blending (giải phương trình Poisson để gradient liền mạch) và Laplacian pyramid (trộn theo từng dải tần). Chúng làm mép ghép mịn hơn, nhưng Poisson và Laplacian cũng có thể làm thay đổi cường độ <em>bên trong</em> vùng dán, tức là thay đổi chính dấu hiệu bệnh (vùng thấu quang của sâu răng hay tổn thương chóp). Vì vậy pipeline dùng chế độ <strong>core-preserving</strong>:</p>
+<ul>
+<li>co mask vào 6 px để lấy phần <em>lõi</em>; lõi được giữ nguyên pixel của răng nguồn;</li>
+<li>chỉ <em>vành</em> giữa lõi và mép mask được hoà trộn (feather);</li>
+<li>thêm khớp nhiễu (noise match), để vùng dán không mịn hơn nền phim X-quang xung quanh.</li>
+</ul>
+
+<h3>2.5 Đo chất lượng mép ghép</h3>
+<p>Mép ghép lộ ra thì có một đường biên sắc mà ảnh thật không có, và model có thể học dựa vào dấu vết đó thay vì học tổn thương. Pipeline đo <strong>seam score</strong> cho mỗi lần ghép:</p>
+<pre>G       = |Sobel_x| + |Sobel_y|                (độ lớn gradient của ảnh kết quả)
+seam    = mean(G trên đường biên mask)
+          / (0.5 · (mean(G vành trong 3 px) + mean(G vành ngoài 3 px)))</pre>
+<p>Giá trị khoảng 1 hoặc thấp hơn nghĩa là gradient tại mép không khác vùng lân cận, tức không có đường biên nhìn thấy. Ngưỡng cảnh báo là 2,5.</p>
+
+<h3>2.6 Cân bằng lớp khi chọn răng nguồn</h3>
+<p>Trong số các răng nguồn hợp lệ về giải phẫu, xác suất chọn răng thuộc lớp <i>c</i> tỉ lệ với <code>(1 / n<sub>c</sub>)<sup>0,5</sup></code>, với <i>n<sub>c</sub></i> là số ứng viên thuộc lớp <i>c</i>. Lũy thừa 0,5 là mức trung gian: không cân bằng thì lớp hiếm gần như không được chọn; cân bằng hoàn toàn (lũy thừa 1) thì 128 tổn thương chóp bị lặp lại quá nhiều.</p>
+
+<!-- ============================================================ -->
+<h2 id="design">3. Thiết kế và triển khai</h2>
+
+<h3>3.1 Luồng xử lý</h3>
+<div class="flow">
+<div class="step"><b>1 · Nạp & chuyển đổi</b>JSON DENTEX → COCO, giữ <code>fdi</code> + polygon, chia train/val 80/20 (seed 42)</div>
+<div class="step"><b>2 · Tooth bank</b>Cắt mọi răng bệnh của train theo polygon → patch, mask, ROI</div>
+<div class="step"><b>3 · Lập kế hoạch</b>Mỗi ảnh train: chọn 1–3 răng đích, tìm răng nguồn hợp lệ theo FDI</div>
+<div class="step"><b>4 · Ghép</b>Biến đổi hình học → inpaint răng đích → khớp cường độ → hoà trộn</div>
+<div class="step"><b>5 · Nhãn & QC</b>Cập nhật box/polygon/lớp, tính seam score, ghi recipe</div>
+<div class="step"><b>6 · Train & đánh giá</b>3 model × (baseline, augmented), COCO mAP trên val</div>
+</div>
+<p>Mã nguồn nằm trong <code>dentex_bench/augment/</code>:</p>
+<div class="table-wrap"><table>
+<tr><th>Module</th><th>Vai trò</th></tr>
+<tr><td><code>bank_builder.py</code></td><td>Dựng tooth bank từ nhãn train. Gộp các nhãn của cùng một răng (DENTEX ghi một răng nhiều lần nếu có nhiều chẩn đoán), cắt theo polygon, lưu patch/mask/ROI và <code>bank.json</code>.</td></tr>
+<tr><td><code>locator.py</code></td><td>Tìm các răng đích trong ảnh (từ nhãn, lấy FDI từ quadrant × 10 + số răng).</td></tr>
+<tr><td><code>fdi.py</code></td><td>Kiểm tra cặp FDI hợp lệ: cùng số răng, cùng hàm, cùng phần tư hoặc đối xứng gương.</td></tr>
+<tr><td><code>placement.py</code></td><td>Lập kế hoạch ghép cho mỗi ảnh; mỗi lần bị loại đều ghi mã lý do (<code>R_SAME_IMAGE</code>, <code>R_IMPACTED</code>, <code>R_FDI_MISMATCH</code>, <code>R_SCALE</code>).</td></tr>
+<tr><td><code>geometry.py</code></td><td>Ma trận biến đổi: tỉ lệ, xoay, lật ngang; không bao giờ lật dọc.</td></tr>
+<tr><td><code>blending.py</code></td><td>Inpaint, khớp cường độ mean/std, 5 chế độ hoà trộn (hard, feather, poisson_normal, laplacian, core_preserving).</td></tr>
+<tr><td><code>recipe.py</code> / <code>labels.py</code></td><td>Thực thi một recipe thành ảnh; cập nhật annotation (box, polygon, FDI, lớp).</td></tr>
+<tr><td><code>qc.py</code></td><td>Seam score và ảnh debug.</td></tr>
+<tr><td><code>offline.py</code></td><td>Chạy toàn bộ tập train, ghi ảnh PNG và <code>instances_train_aug.json</code>. Có thanh tiến trình, và chạy tiếp được sau khi bị ngắt (manifest + <code>synthetic.jsonl</code>).</td></tr>
+</table></div>
+
+<h3>3.2 Cấu hình augment (<code>configs/augment/base.yaml</code>)</h3>
+<div class="table-wrap"><table>
+<tr><th>Nhóm</th><th>Tham số</th><th class="num">Giá trị</th><th>Ý nghĩa</th></tr>
+<tr><td rowspan="4">bank</td><td><code>mask_source</code></td><td class="num">polygon</td><td>Cắt răng theo polygon DENTEX</td></tr>
+<tr><td><code>crop_margin_px</code></td><td class="num">24</td><td>Lề quanh patch</td></tr>
+<tr><td><code>roi.caries_dilate_px</code> / <code>impacted_dilate_px</code></td><td class="num">4 / 9</td><td>Nới mask theo lớp</td></tr>
+<tr><td><code>roi.periapical_bbox_expand</code></td><td class="num">0,15</td><td>Mở rộng box 15% để chứa vùng quanh chóp</td></tr>
+<tr><td rowspan="5">placement</td><td><code>mode</code></td><td class="num">fdi_swap</td><td>Hoán đổi theo FDI</td></tr>
+<tr><td><code>allow_mirror</code></td><td class="num">true</td><td>Cho phép lấy răng đối xứng (lật ngang)</td></tr>
+<tr><td><code>min_ops</code> – <code>max_ops</code></td><td class="num">1 – 3</td><td>Số răng được thay trong một ảnh</td></tr>
+<tr><td><code>max_tries</code></td><td class="num">20</td><td>Số lần thử cho mỗi thao tác</td></tr>
+<tr><td><code>class_weight_power</code></td><td class="num">0,5</td><td>Trọng số chọn răng nguồn ∝ (1/n<sub>c</sub>)<sup>0,5</sup></td></tr>
+<tr><td rowspan="3">geometry</td><td><code>scale_min</code> – <code>scale_max</code></td><td class="num">0,75 – 1,33</td><td>Giới hạn tỉ lệ kích thước nguồn/đích</td></tr>
+<tr><td><code>max_rotate_deg</code></td><td class="num">10°</td><td>Xoay tối đa để khớp trục răng</td></tr>
+<tr><td><code>jitter_scale</code> / <code>jitter_rotate_deg</code></td><td class="num">0,05 / 3°</td><td>Nhiễu ngẫu nhiên nhỏ</td></tr>
+<tr><td rowspan="5">blend</td><td><code>inpaint_target</code> / <code>inpaint_radius</code></td><td class="num">true / 5</td><td>Xoá răng đích trước khi dán</td></tr>
+<tr><td><code>intensity_match</code></td><td class="num">meanstd</td><td>Khớp trung bình và độ lệch chuẩn</td></tr>
+<tr><td><code>mode</code> / <code>ring_mode</code></td><td class="num">core_preserving / feather</td><td>Giữ lõi, hoà trộn vành</td></tr>
+<tr><td><code>core_erode_px</code> / <code>feather_sigma</code></td><td class="num">6 / 5</td><td>Độ dày vành; độ mờ</td></tr>
+<tr><td><code>noise_match</code></td><td class="num">true</td><td>Khớp hạt nhiễu phim</td></tr>
+<tr><td>instance_aug</td><td><code>gamma</code></td><td class="num">0,85 – 1,15</td><td>Gamma ngẫu nhiên cho răng được dán</td></tr>
+<tr><td>offline</td><td><code>variants_per_image</code></td><td class="num">2</td><td>Số ảnh ghép yêu cầu cho mỗi ảnh train</td></tr>
+<tr><td>qc</td><td><code>max_seam_score</code></td><td class="num">2,5</td><td>Ngưỡng cảnh báo mép ghép</td></tr>
+<tr><td>output</td><td><code>image_ext</code></td><td class="num">png</td><td>Bắt buộc lossless, để không có dấu vết nén nào giúp phân biệt ảnh ghép</td></tr>
+</table></div>
+<p>Notebook ghi đè một số giá trị: <code>global_seed=42</code>, đường dẫn dữ liệu, <code>num_workers=1</code>, chỉ xuất định dạng COCO. Hàm <code>validate_config</code> từ chối mọi cấu hình có lật dọc, xoay toàn ảnh quá 5°, hoặc ảnh không phải PNG.</p>
+
+<h3>3.3 Notebook trên Kaggle</h3>
+<div class="table-wrap"><table>
+<tr><th>Notebook</th><th>Việc làm</th><th>Phần cứng</th><th class="num">Thời gian</th></tr>
+<tr><td><code>05_kaggle_dentex_augment_run_all</code></td><td>Nạp dữ liệu → tooth bank → augment → train 6 lượt → đánh giá → bảng kết quả. Có ngân sách thời gian (dừng trước một epoch không kịp chạy xong) và resume qua các version.</td><td>GPU T4</td><td class="num">3,7 giờ</td></tr>
+<tr><td><code>06_kaggle_dentex_augment_dataset_export</code></td><td>Cùng logic dữ liệu với 05, không train. Xuất dataset thành 1 file zip (Kaggle không lưu trọn output gồm hàng nghìn file lẻ).</td><td>CPU</td><td class="num">44,7 phút</td></tr>
+</table></div>
+<p>Notebook 06 dùng lại nguyên văn các cell dữ liệu của 05 (có test kiểm tra hai bản giống hệt nhau), nên dataset xuất ra trùng với dữ liệu mà các model đã được train.</p>
+
+<h3>3.4 Model dùng để đánh giá</h3>
+<div class="table-wrap"><table>
+<tr><th>Model</th><th>Kiến trúc</th><th>Ghi chú triển khai</th></tr>
+<tr><td><strong>Faster R-CNN</strong></td><td>torchvision <code>fasterrcnn_resnet50_fpn_v2</code>, khởi tạo từ COCO; thay đầu phân lớp thành 4 lớp + nền.</td><td>Ngưỡng điểm box mặc định của torchvision (0,05).</td></tr>
+<tr><td><strong>HierarchicalNet</strong></td><td>ResNet-50 → FPN (P2–P6) → RPN trên mọi tầng → RoIAlign đa tầng → box head. Mỗi RoI lấy đặc trưng ở tầng hợp với kích thước của nó.</td><td>Dựng trên cùng <code>fasterrcnn_resnet50_fpn_v2</code> (COCO), đóng băng stem + layer1, ngưỡng điểm box 0,001, tối đa 100 box/ảnh.</td></tr>
+<tr><td><strong>DiffusionNet</strong></td><td>Kiểu DiffusionDet: khi train, box thật bị làm nhiễu theo quá trình khuếch tán; model học khôi phục box từ đặc trưng RoI lấy tại box nhiễu. Suy luận bắt đầu từ box ngẫu nhiên và chạy DDIM.</td><td>Backbone ResNet-50 + FPN (COCO), 100 proposal, 3 tầng tinh chỉnh (RoIAlign → MLP → self-attention → FiLM theo t), 1000 bước khuếch tán, 4 bước lấy mẫu, ghép cặp Hungarian, loss focal + L1 + GIoU.</td></tr>
+</table></div>
+
+<div class="callout">
+<strong>Lưu ý khi so sánh các model</strong>
+Faster R-CNN và HierarchicalNet thực chất dùng <em>cùng một kiến trúc</em> torchvision (ResNet-50-FPN v2, RPN và RoIAlign đa tầng). Khác biệt nằm ở chỗ HierarchicalNet đóng băng stem/layer1 và có ngưỡng điểm box thấp hơn nhiều (0,001 so với 0,05). Ngưỡng thấp giữ lại nhiều box điểm thấp, thường làm tăng mAP. Vì vậy chênh lệch giữa hai model này <strong>không nên</strong> được hiểu là ưu thế của một kiến trúc "phân cấp" riêng. So sánh đáng tin trong báo cáo này là <strong>baseline và augmented trong cùng một model</strong>.
+</div>
+
+<h3>3.5 Cấu hình train và đánh giá (notebook 05)</h3>
+<div class="table-wrap"><table>
+<tr><th>Tham số</th><th class="num">Giá trị</th></tr>
+<tr><td>Epoch</td><td class="num">5</td></tr>
+<tr><td>Batch size × gradient accumulation</td><td class="num">2 × 2 (hiệu dụng 4)</td></tr>
+<tr><td>Optimizer</td><td class="num">AdamW, lr 1e-4, weight decay 1e-4</td></tr>
+<tr><td>Mixed precision</td><td class="num">AMP (GPU)</td></tr>
+<tr><td>Kích thước ảnh</td><td class="num">cạnh ngắn 800, cạnh dài ≤ 1333</td></tr>
+<tr><td>Số batch mỗi epoch</td><td class="num">baseline 282 · augmented 825</td></tr>
+<tr><td>Chọn checkpoint</td><td class="num"><code>best.pth</code> theo val mAP50, đánh giá mỗi epoch</td></tr>
+<tr><td>Đánh giá</td><td class="num">COCO eval (pycocotools) trên 141 ảnh val</td></tr>
+</table></div>
+<p>Cả 6 lượt dùng cùng tập val. Ảnh val không bao giờ vào tooth bank hay được augment.</p>
+
+<!-- ============================================================ -->
+<h2 id="results">4. Kết quả</h2>
+
+<h3>4.1 Dữ liệu sau augment</h3>
+<div class="kpis">
+<div class="kpi"><div class="v">2.776</div><div class="l">răng trong tooth bank</div></div>
+<div class="kpi"><div class="v">1.086</div><div class="l">ảnh ghép (yêu cầu 1.128)</div></div>
+<div class="kpi"><div class="v">2.009</div><div class="l">thao tác hoán đổi (~1,85/ảnh)</div></div>
+<div class="kpi"><div class="v">1,016</div><div class="l">seam score trung vị (p90 1,053)</div></div>
+</div>
+<p>Không lần ghép nào vượt ngưỡng 2,5. 42 biến thể không được tạo vì không tìm được răng nguồn hợp lệ. Tooth bank có 2.776 răng, ít hơn 2.838 nhãn, vì một răng có nhiều chẩn đoán được gộp thành một mục.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Lớp</th><th class="num">Train gốc</th><th class="num">Train augmented</th><th class="num">Hệ số</th><th class="num">Tỉ lệ trong tập</th><th class="num">Val</th></tr>
+<tr><td>Caries</td><td class="num">1.721</td><td class="num">4.898</td><td class="num">×2,85</td><td class="num">60,6% → 57,1%</td><td class="num">468</td></tr>
+<tr><td>Deep Caries</td><td class="num">493</td><td class="num">1.714</td><td class="num">×3,48</td><td class="num">17,4% → 20,0%</td><td class="num">85</td></tr>
+<tr><td>Periapical Lesion</td><td class="num">128</td><td class="num">506</td><td class="num">×3,95</td><td class="num">4,5% → 5,9%</td><td class="num">30</td></tr>
+<tr><td>Impacted Tooth</td><td class="num">496</td><td class="num">1.457</td><td class="num">×2,94</td><td class="num">17,5% → 17,0%</td><td class="num">108</td></tr>
+<tr><th>Tổng</th><th class="num">2.838 (564 ảnh)</th><th class="num">8.575 (1.650 ảnh)</th><th class="num">×3,02</th><th></th><th class="num">691 (141 ảnh)</th></tr>
+</table></div>
+<p>Trọng số lớp làm Periapical và Deep Caries tăng nhanh hơn trung bình, nhưng tỉ lệ thay đổi ít: dữ liệu vẫn lệch lớp, chỉ đỡ hơn một chút.</p>
+
+<h3>4.2 Kết quả phát hiện trên tập val</h3>
+<figure>
+<div class="chart">
+<div class="legend"><span><span class="sw" style="background:var(--base)"></span>Baseline (ảnh gốc)</span><span><span class="sw" style="background:var(--accent)"></span>Augmented (gốc + ảnh ghép)</span></div>
+<svg id="mapchart" viewBox="0 0 640 260" width="100%" role="img" aria-label="mAP50 trên val: Faster R-CNN 0,429 lên 0,460; HierarchicalNet 0,408 lên 0,496; DiffusionNet 0,268 lên 0,343"></svg>
+</div>
+<figcaption>Hình 1. mAP@0.5 trên 141 ảnh val, dùng <code>best.pth</code> của mỗi lượt (5 epoch, T4). Rê chuột lên cột để xem giá trị.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Model</th><th>Dữ liệu</th><th class="num">mAP50</th><th class="num">mAP50-95</th><th class="num">Caries</th><th class="num">Deep Caries</th><th class="num">Periapical</th><th class="num">Impacted</th></tr>
+<tr><td rowspan="3">Faster R-CNN</td><td>baseline</td><td class="num">0,4287</td><td class="num">0,2669</td><td class="num">0,344</td><td class="num">0,359</td><td class="num">0,133</td><td class="num">0,878</td></tr>
+<tr><td>augmented</td><td class="num">0,4602</td><td class="num">0,2916</td><td class="num">0,319</td><td class="num">0,355</td><td class="num">0,289</td><td class="num">0,878</td></tr>
+<tr><td><em>Δ</em></td><td class="num up">+0,032</td><td class="num up">+0,025</td><td class="num down">−0,025</td><td class="num">−0,004</td><td class="num up">+0,156</td><td class="num">0,000</td></tr>
+<tr><td rowspan="3">HierarchicalNet</td><td>baseline</td><td class="num">0,4078</td><td class="num">0,2466</td><td class="num">0,325</td><td class="num">0,364</td><td class="num">0,068</td><td class="num">0,875</td></tr>
+<tr><td>augmented</td><td class="num"><strong>0,4959</strong></td><td class="num"><strong>0,3110</strong></td><td class="num">0,381</td><td class="num">0,386</td><td class="num">0,297</td><td class="num">0,920</td></tr>
+<tr><td><em>Δ</em></td><td class="num up">+0,088</td><td class="num up">+0,064</td><td class="num up">+0,056</td><td class="num up">+0,022</td><td class="num up">+0,229</td><td class="num up">+0,045</td></tr>
+<tr><td rowspan="3">DiffusionNet</td><td>baseline</td><td class="num">0,2675</td><td class="num">0,1028</td><td class="num">0,286</td><td class="num">0,036</td><td class="num">0,014</td><td class="num">0,735</td></tr>
+<tr><td>augmented</td><td class="num">0,3430</td><td class="num">0,1883</td><td class="num">0,322</td><td class="num">0,130</td><td class="num">0,112</td><td class="num">0,808</td></tr>
+<tr><td><em>Δ</em></td><td class="num up">+0,076</td><td class="num up">+0,086</td><td class="num up">+0,036</td><td class="num up">+0,094</td><td class="num up">+0,098</td><td class="num up">+0,073</td></tr>
+</table></div>
+<p class="meta">Cột theo lớp là AP@0.5 của từng lớp. Δ tính từ các giá trị trong bảng.</p>
+
+<h3>4.3 Nhận xét</h3>
+<ul>
+<li><strong>Augmented cao hơn baseline ở cả 3 model</strong>, cả mAP50 (+3,2 / +8,8 / +7,6 điểm) lẫn mAP50-95.</li>
+<li><strong>Lớp hiếm được lợi nhiều nhất.</strong> AP Periapical tăng từ 0,13 lên 0,29 (Faster R-CNN) và từ 0,07 lên 0,30 (HierarchicalNet). Đây là kiểu cải thiện mà augment hướng tới, nhưng val chỉ có 30 box Periapical, nên mức tăng này có khoảng sai số lớn.</li>
+<li><strong>Không phải lớp nào cũng tăng.</strong> Caries của Faster R-CNN giảm 0,025, Deep Caries gần như không đổi. Impacted Tooth vốn đã cao (0,74–0,92) và đổi ít.</li>
+<li><strong>Best checkpoint thường ở epoch 3.</strong> Faster R-CNN (cả hai bản) và HierarchicalNet augmented đạt đỉnh ở epoch 3, sau đó đi ngang hoặc giảm (Faster R-CNN augmented còn 0,4355 ở epoch 5), nên chọn <code>best.pth</code> theo val có tác dụng thật.</li>
+<li><strong>DiffusionNet chưa hội tụ.</strong> mAP50 baseline tăng đều qua 5 epoch (0,003 → 0,033 → 0,092 → 0,195 → 0,268). Điểm thấp phản ánh việc train quá ngắn, chưa nói lên chất lượng của kiến trúc.</li>
+<li><strong>Tốc độ suy luận:</strong> HierarchicalNet khoảng 87 ms/ảnh, Faster R-CNN khoảng 230 ms/ảnh trên T4. Vì hai model cùng kiến trúc, chênh lệch này nhiều khả năng do cấu hình suy luận (ngưỡng, số box, đóng băng) hơn là do thiết kế mạng. Chưa đo riêng nên không kết luận.</li>
+</ul>
+
+<h3>4.4 Hạn chế: đọc trước khi trích dẫn kết quả</h3>
+<div class="callout">
+<strong>Kết quả là sơ bộ, có xu hướng lạc quan</strong>
+<ol>
+<li><strong>Số bước train không bằng nhau.</strong> Augmented có 825 batch/epoch, baseline có 282, gấp khoảng 3 lần. Ở cùng 5 epoch, model augmented được cập nhật nhiều hơn khoảng 3 lần, nên một phần mức tăng có thể đến từ việc train lâu hơn chứ không phải từ ảnh ghép.</li>
+<li><strong>Chọn và báo cáo trên cùng một tập.</strong> <code>best.pth</code> được chọn theo val mAP50, rồi báo cáo cũng trên val. Chưa có test set độc lập.</li>
+<li><strong>Một seed, tập val nhỏ.</strong> Chênh lệch dưới 2–3 điểm mAP chưa đủ để kết luận; AP Periapical (30 box) càng nhiễu hơn.</li>
+<li><strong>Đa dạng của lớp hiếm có giới hạn.</strong> 506 box Periapical đều đến từ cùng 128 tổn thương thật, chỉ đặt vào ngữ cảnh mới.</li>
+<li><strong>Seam score chỉ là chỉ số gián tiếp.</strong> Nó không bắt được các ca sai giải phẫu (thân/chân răng không khớp, chồng lên răng bên cạnh); cần xem ảnh QC bằng mắt.</li>
+</ol>
+</div>
+
+<h3>4.5 Bước tiếp theo đề xuất</h3>
+<ul>
+<li><strong>Baseline cùng số bước:</strong> train baseline khoảng 15 epoch (≈ 825 × 5 batch), hoặc dừng theo cùng tổng số bước.</li>
+<li><strong>Baseline augment thông thường</strong> (lật ngang, scale, độ sáng), để tách tác dụng của hoán đổi răng khỏi tác dụng của augment nói chung.</li>
+<li><strong>Test set riêng:</strong> tách một phần val để chọn checkpoint và báo cáo trên phần còn lại, hoặc dùng tập test chính thức của DENTEX.</li>
+<li><strong>Nhiều seed</strong> (ít nhất 3) và khoảng tin cậy bootstrap cho mAP và AP Periapical.</li>
+<li><strong>DiffusionNet train lâu hơn</strong> trước khi so với các model hai giai đoạn.</li>
+<li><strong>Ablation chế độ hoà trộn</strong> (hard, feather, Poisson, core-preserving): các cấu hình E3–E6 đã có sẵn trong <code>configs/augment/</code>.</li>
+</ul>
+
+<h3>4.6 Sản phẩm đã có</h3>
+<ul>
+<li>Notebook Kaggle 05 (augment → train → đánh giá, có checkpoint và resume) và 06 (xuất dataset).</li>
+<li>Dataset <code>dentex_v2_augmented.zip</code> (5,56 GB, 10.136 file): ảnh train/val/synthetic, nhãn COCO, tooth bank, recipe của từng ảnh ghép. Mô tả dataset ở <code>docs/kaggle_dataset_description.md</code>.</li>
+<li>Bảng kết quả, đường cong val mAP50 và checkpoint của 6 lượt train trong output của notebook 05.</li>
+</ul>
+
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+(function () {
+  var data = [
+    { m: 'Faster R-CNN', b: 0.4287, a: 0.4602 },
+    { m: 'HierarchicalNet', b: 0.4078, a: 0.4959 },
+    { m: 'DiffusionNet', b: 0.2675, a: 0.3430 }
+  ];
+  var svg = document.getElementById('mapchart');
+  var NS = 'http://www.w3.org/2000/svg';
+  var W = 640, H = 260, L = 44, R = 12, T = 22, B = 34;
+  var max = 0.6, pw = W - L - R, ph = H - T - B;
+  function el(n, attrs, txt) {
+    var e = document.createElementNS(NS, n);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    svg.appendChild(e); return e;
+  }
+  function y(v) { return T + ph - v / max * ph; }
+  [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].forEach(function (t) {
+    el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), 'class': 'grid' });
+    el('text', { x: L - 6, y: y(t) + 4, 'text-anchor': 'end' }, t.toFixed(1).replace('.', ','));
+  });
+  var gw = pw / data.length, bw = Math.min(56, gw * 0.28), gap = 2;
+  var tip = document.getElementById('tip');
+  function bar(x, v, cls, label) {
+    var h = y(0) - y(v), r = 4;
+    var d = 'M' + x + ',' + y(0) + 'V' + (y(v) + r) + 'Q' + x + ',' + y(v) + ' ' + (x + r) + ',' + y(v) +
+            'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y(v) + ' ' + (x + bw) + ',' + (y(v) + r) + 'V' + y(0) + 'Z';
+    var p = el('path', { d: d, 'class': cls });
+    var hit = el('rect', { x: x - 4, y: T, width: bw + 8, height: ph, fill: 'transparent' });
+    [p, hit].forEach(function (n) {
+      n.addEventListener('mousemove', function (e) {
+        tip.textContent = label; tip.style.opacity = 1;
+        tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 28) + 'px';
+      });
+      n.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    });
+    el('text', { x: x + bw / 2, y: y(v) - 6, 'text-anchor': 'middle', 'class': 'val' }, v.toFixed(3).replace('.', ','));
+  }
+  data.forEach(function (d, i) {
+    var cx = L + gw * i + gw / 2;
+    bar(cx - bw - gap / 2, d.b, 'bar-b', d.m + ' · baseline: mAP50 ' + d.b.toFixed(4));
+    bar(cx + gap / 2, d.a, 'bar-a', d.m + ' · augmented: mAP50 ' + d.a.toFixed(4) + ' (+' + ((d.a - d.b) * 100).toFixed(1) + ' điểm)');
+    el('text', { x: cx, y: H - 12, 'text-anchor': 'middle' }, d.m);
+  });
+})();
+</script>
+</body>
+</html>
